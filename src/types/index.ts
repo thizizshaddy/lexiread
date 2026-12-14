@@ -107,3 +107,14 @@ export interface VocabEntry {
   reviewCount: number;
   lastReviewedAt?: number;
 }
+
+export interface PassageHighlight {
+  id: string;
+  bookId: string;
+  chapterIndex: number;
+  text: string;
+  meaning: string;
+  simpleSummary?: string;
+  translation?: string;
+  createdAt: number;
+}

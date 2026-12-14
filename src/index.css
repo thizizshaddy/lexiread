@@ -291,6 +291,23 @@
   color: var(--lr-ink);
 }
 
+/* Persistent saved inline passage highlight */
+.lexiread-prose mark.lr-saved-highlight {
+  background-color: var(--lr-highlight-yellow);
+  color: inherit;
+  padding: 0.06em 0.14em;
+  margin: 0 -0.04em;
+  border-radius: 4px;
+  cursor: pointer;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  transition: background-color 140ms ease;
+}
+
+.lexiread-prose mark.lr-saved-highlight:hover {
+  background-color: var(--lr-selection-bg);
+}
+
 /* Custom subtle scrollbars */
 ::-webkit-scrollbar {
   width: 7px;

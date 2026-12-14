@@ -26,7 +26,7 @@ export async function fetchWordContextInsight(params: {
   });
 
   const data = await res.json();
-  if (!res.ok) {
+  if (!res.ok || data.unavailable) {
     throw new Error(data.error || 'Unable to fetch contextual meaning.');
   }
 
@@ -44,7 +44,7 @@ export async function fetchWordContextInsight(params: {
 
 export async function fetchPhraseMeaning(params: {
   passage: string;
-  mode?: 'explain' | 'translate';
+  mode?: 'explain' | 'simplify' | 'translate';
   targetLanguage?: string;
   bookTitle?: string;
   signal?: AbortSignal;
@@ -62,7 +62,7 @@ export async function fetchPhraseMeaning(params: {
   });
 
   const data = await res.json();
-  if (!res.ok) {
+  if (!res.ok || data.unavailable) {
     throw new Error(data.error || 'Unable to explain the selected text.');
   }
 

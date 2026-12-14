@@ -86,26 +86,4 @@ export async function lookupLexicalWord(
   return null;
 }
 
-export function pronounceWord(word: string, audioUrl?: string): void {
-  if (audioUrl) {
-    const audio = new Audio(audioUrl);
-    audio.play().catch(() => {
-      speakWithWebSpeech(word);
-    });
-    return;
-  }
-  speakWithWebSpeech(word);
-}
-
-function speakWithWebSpeech(text: string): void {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  try {
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'en-US';
-    utterance.rate = 0.92;
-    window.speechSynthesis.speak(utterance);
-  } catch {
-    // Ignore speech synthesis errors on restricted environments
-  }
-}
+export { pronounceWord, stopPronunciation } from './speechService';

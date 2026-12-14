@@ -77,20 +77,29 @@ async function generateJsonWithFallback(
 function handleGeminiError(res: Response, err: unknown) {
   const message = err instanceof Error ? err.message : '';
   if (message.includes('429') || message.includes('RESOURCE_EXHAUSTED')) {
-    res.status(429).json({
+    res.status(200).json({
+      unavailable: true,
       code: 'RATE_LIMITED',
       error: 'AI explanation is temporarily busy. Showing dictionary definitions instead.',
     });
     return;
   }
-  if (message.includes('403') || message.includes('PERMISSION_DENIED') || message.includes('API_KEY_INVALID')) {
-    res.status(403).json({
+  if (
+    message.includes('401') ||
+    message.includes('403') ||
+    message.includes('UNAUTHENTICATED') ||
+    message.includes('PERMISSION_DENIED') ||
+    message.includes('API_KEY_INVALID')
+  ) {
+    res.status(200).json({
+      unavailable: true,
       code: 'UNAVAILABLE',
       error: 'AI explanation is currently unavailable.',
     });
     return;
   }
-  res.status(502).json({
+  res.status(200).json({
+    unavailable: true,
     code: 'ERROR',
     error: 'Could not load AI explanation right now.',
   });
@@ -118,7 +127,7 @@ async function createServer() {
 
     const ai = getAiClient();
     if (!ai) {
-      res.status(503).json({ code: 'UNAVAILABLE', error: 'AI explanation is not configured on this server.' });
+      res.status(200).json({ unavailable: true, code: 'UNAVAILABLE', error: 'AI explanation is not configured on this server.' });
       return;
     }
 
@@ -160,9 +169,14 @@ async function createServer() {
     }
   });
 
-  // Meaning / explanation / translation for a highlighted multi-word phrase or sentence
+  // Meaning / simplification / translation for a highlighted multi-word phrase or sentence
   app.post('/api/gemini/passage', async (req: Request, res: Response) => {
-    const mode = req.body?.mode === 'translate' ? 'translate' : 'explain';
+    const mode =
+      req.body?.mode === 'translate'
+        ? 'translate'
+        : req.body?.mode === 'simplify'
+          ? 'simplify'
+          : 'explain';
     const passage = typeof req.body?.passage === 'string' ? req.body.passage.trim().slice(0, 3500) : '';
     const targetLanguage = typeof req.body?.targetLanguage === 'string' ? req.body.targetLanguage.trim().slice(0, 60) : 'Off';
     const bookTitle = typeof req.body?.bookTitle === 'string' ? req.body.bookTitle.trim().slice(0, 200) : '';
@@ -174,7 +188,7 @@ async function createServer() {
 
     const ai = getAiClient();
     if (!ai) {
-      res.status(503).json({ code: 'UNAVAILABLE', error: 'AI explanation is not configured on this server.' });
+      res.status(200).json({ unavailable: true, code: 'UNAVAILABLE', error: 'AI explanation is not configured on this server.' });
       return;
     }
 
@@ -187,16 +201,27 @@ async function createServer() {
       const prompt =
         mode === 'translate'
           ? `Translate this highlighted text smoothly into ${targetLanguage && targetLanguage !== 'Off' ? targetLanguage : 'Spanish'}. Put the translation in "meaning", leave "translation" empty, and put 1 brief phrasing note (if helpful) in "simpleSummary".\n\nText:\n"${passage}"`
-          : [
-              `Explain the meaning of this highlighted phrase or passage in clear, simple English.`,
-              bookTitle ? `Document: "${bookTitle}"` : '',
-              `Highlighted text: "${passage}"`,
-              `- "meaning": 1 to 3 clear sentences explaining what this phrase/passage means in plain English.`,
-              `- "simpleSummary": 1 short plain-English takeaway (under 15 words).`,
-              translateLine,
-            ]
-              .filter(Boolean)
-              .join('\n');
+          : mode === 'simplify'
+            ? [
+                `Rewrite and simplify this highlighted phrase or passage into very easy, everyday English (like explaining it clearly to a bright 12-year-old).`,
+                bookTitle ? `Document: "${bookTitle}"` : '',
+                `Highlighted text: "${passage}"`,
+                `- "meaning": 1 to 2 ultra-simple, jargon-free sentences expressing the exact idea.`,
+                `- "simpleSummary": 1 tiny takeaway (under 10 words).`,
+                translateLine,
+              ]
+                .filter(Boolean)
+                .join('\n')
+            : [
+                `Explain the meaning of this highlighted phrase or passage in clear, simple English.`,
+                bookTitle ? `Document: "${bookTitle}"` : '',
+                `Highlighted text: "${passage}"`,
+                `- "meaning": 1 to 3 clear sentences explaining what this phrase/passage means in plain English.`,
+                `- "simpleSummary": 1 short plain-English takeaway (under 15 words).`,
+                translateLine,
+              ]
+                .filter(Boolean)
+                .join('\n');
 
       const rawText = await generateJsonWithFallback(ai, prompt, {
         type: Type.OBJECT,

@@ -3,8 +3,10 @@ import type {
   BookSummary,
   ContextInsight,
   LexicalEntry,
+  PassageHighlight,
   ReaderSettings,
   ReadingProgress,
+  VocabEntry,
 } from '../types';
 
 const DB_NAME = 'lexiread_books_db';
@@ -15,6 +17,8 @@ const KEYS = {
   SETTINGS: 'lexiread_simple_settings_v1',
   PROGRESS: 'lexiread_progress_v1',
   DICT_CACHE: 'lexiread_dict_cache_v1',
+  VOCAB: 'lexiread_vocab_v1',
+  HIGHLIGHTS: 'lexiread_highlights_v1',
   SEEDED: 'lexiread_seeded_v1',
 };
 
@@ -164,6 +168,57 @@ export function saveBookProgress(progress: ReadingProgress): Record<string, Read
   all[progress.bookId] = progress;
   safeWriteJson(KEYS.PROGRESS, all);
   return all;
+}
+
+export function loadSavedVocab(): VocabEntry[] {
+  return safeReadJson<VocabEntry[]>(KEYS.VOCAB, []);
+}
+
+export function saveVocabItem(entry: VocabEntry): VocabEntry[] {
+  const list = loadSavedVocab();
+  const normalized = entry.word.trim().toLowerCase();
+  const existingIdx = list.findIndex(
+    (item) => item.word.trim().toLowerCase() === normalized && item.bookId === entry.bookId
+  );
+  const next =
+    existingIdx >= 0
+      ? list.map((item, idx) => (idx === existingIdx ? { ...item, ...entry, id: item.id } : item))
+      : [entry, ...list];
+  safeWriteJson(KEYS.VOCAB, next);
+  return next;
+}
+
+export function removeVocabItem(id: string): VocabEntry[] {
+  const next = loadSavedVocab().filter((item) => item.id !== id);
+  safeWriteJson(KEYS.VOCAB, next);
+  return next;
+}
+
+export function loadHighlights(): PassageHighlight[] {
+  return safeReadJson<PassageHighlight[]>(KEYS.HIGHLIGHTS, []);
+}
+
+export function saveHighlight(highlight: PassageHighlight): PassageHighlight[] {
+  const list = loadHighlights();
+  const normalized = highlight.text.replace(/\s+/g, ' ').trim().toLowerCase();
+  const existingIdx = list.findIndex(
+    (h) =>
+      h.bookId === highlight.bookId &&
+      h.chapterIndex === highlight.chapterIndex &&
+      h.text.replace(/\s+/g, ' ').trim().toLowerCase() === normalized
+  );
+  const next =
+    existingIdx >= 0
+      ? list.map((h, idx) => (idx === existingIdx ? { ...h, ...highlight, id: h.id } : h))
+      : [highlight, ...list];
+  safeWriteJson(KEYS.HIGHLIGHTS, next);
+  return next;
+}
+
+export function removeHighlight(id: string): PassageHighlight[] {
+  const next = loadHighlights().filter((h) => h.id !== id);
+  safeWriteJson(KEYS.HIGHLIGHTS, next);
+  return next;
 }
 
 interface DictCacheRecord {

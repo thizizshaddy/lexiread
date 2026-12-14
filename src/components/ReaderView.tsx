@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Loader2, ZoomIn, ZoomOut } from 'lucide-react';
-import type { BookRecord, ReaderSettings } from '../types';
+import type { BookRecord, PassageHighlight, ReaderSettings } from '../types';
 import { pdfjsLib, sanitizeReaderHtml } from '../services/bookParserService';
+import { applyHighlightsToHtml } from '../utils/highlightUtils';
 import {
   cleanWordToken,
   estimateMinutesRemaining,
@@ -25,10 +26,12 @@ interface ReaderViewProps {
   settings: ReaderSettings;
   pdfViewMode: 'reflow' | 'original';
   hasActiveMeaning: boolean;
+  chapterHighlights: PassageHighlight[];
   onChangeChapter: (index: number) => void;
   onScrollRatioChange: (ratio: number) => void;
   onWordLookup: (word: string, sentence: string, rect: AnchorRect) => void;
   onPhraseLookup: (phrase: string, rect: AnchorRect) => void;
+  onClickSavedHighlight: (highlight: PassageHighlight, rect: AnchorRect) => void;
   onClearMeaning: () => void;
 }
 
@@ -266,10 +269,12 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
   settings,
   pdfViewMode,
   hasActiveMeaning,
+  chapterHighlights,
   onChangeChapter,
   onScrollRatioChange,
   onWordLookup,
   onPhraseLookup,
+  onClickSavedHighlight,
   onClearMeaning,
 }) => {
   const articleRef = useRef<HTMLDivElement | null>(null);
@@ -406,6 +411,26 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
         return;
       }
 
+      // Clicking a saved inline passage highlight opens its saved Highlighted Meaning popover
+      const savedMark = el.closest('mark[data-highlight-id]') as HTMLElement | null;
+      if (savedMark) {
+        const hlId = savedMark.getAttribute('data-highlight-id');
+        const found = chapterHighlights.find((h) => h.id === hlId);
+        if (found) {
+          const r = savedMark.getBoundingClientRect();
+          setClickedHighlight(null);
+          onClickSavedHighlight(found, {
+            top: r.top,
+            bottom: r.bottom,
+            left: r.left,
+            right: r.right,
+            width: r.width,
+            height: r.height,
+          });
+          return;
+        }
+      }
+
       const caret = getCaretPoint(clientX, clientY);
       if (!caret || !container.contains(caret.node)) {
         onClearMeaning();
@@ -469,7 +494,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
       lastLookupSignatureRef.current = `click::${localExtract.word.toLowerCase()}::${Math.round(anchorRect.top)}::${Math.round(anchorRect.left)}`;
       onWordLookup(localExtract.word, sentence, anchorRect);
     },
-    [getActiveContentContainer, onWordLookup, onClearMeaning]
+    [getActiveContentContainer, chapterHighlights, onClickSavedHighlight, onWordLookup, onClearMeaning]
   );
 
   // Global mouse & selection lifecycle listeners (handles drag-outside-column, double-click, single-click, and mobile touch selection)
@@ -548,10 +573,12 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
     };
   }, [getActiveContentContainer, processActiveSelection, processSingleClickAt, onClearMeaning]);
 
-  // Memoize the __html object reference so opening/updating MeaningPopover NEVER wipes native text selection!
+  // Memoize sanitized + highlighted HTML so opening/updating MeaningPopover NEVER wipes native text selection!
   const safeHtmlObj = useMemo(
-    () => ({ __html: sanitizeReaderHtml(chapter?.html || '') }),
-    [chapter?.html]
+    () => ({
+      __html: applyHighlightsToHtml(sanitizeReaderHtml(chapter?.html || ''), chapterHighlights),
+    }),
+    [chapter?.html, chapterHighlights]
   );
 
   const fontClass = settings.fontFamily === 'inter' ? 'reader-font-sans' : 'reader-font-lora';
