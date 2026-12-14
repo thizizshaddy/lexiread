@@ -1,0 +1,6 @@
+{
+  "name": "LexiRead",
+  "description": "A multi-tab Smart Reading Browser & E-Book Reader with an Instant Context-Aware Dictionary, Vocabulary Vault, and AI Reading Companion.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
